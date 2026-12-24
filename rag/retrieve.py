@@ -68,6 +68,37 @@ def section_labels(text: str) -> set[str]:
 
 _TOPIC_WORDS = ("day", "late", "timely", "weekend", "holiday", "business", "statement", "cutoff", "p.m", "due")
 
+# Spoken questions often use industry words the PDFs do not. Search with the
+# handbook wording as well, and still answer the original question.
+_QUERY_EXPANSIONS = (
+    (("revolver", "revolvers", "revolving"), "revolvers convenience users transactors pay outstanding balance in full"),
+    (("cash transaction", "cash transactions"), "cash advance"),
+    (("build balance", "billed balance", "statement balance"), "periodic statement billed balance"),
+    (("allocat",), "payment allocation highest APR 1026.53"),
+    (("levy interest", "charge interest", "charging interest", "grace period"), "grace period 1026.54 finance charge repaid"),
+)
+
+
+def retrieval_query(question: str) -> str:
+    """Keep the user's words and add the terms the loaded PDFs actually use."""
+    lowered = question.lower()
+    extras = [phrase for triggers, phrase in _QUERY_EXPANSIONS if any(trigger in lowered for trigger in triggers)]
+    if not extras:
+        return question
+    return question + " " + " ".join(extras)
+
+
+def region_named_in_question(question: str) -> str | None:
+    """Honor a country named in the question when the caller did not set a filter."""
+    lowered = question.lower()
+    uk = bool(re.search(r"\b(uk|united kingdom|britain)\b", lowered))
+    us = bool(re.search(r"\b(us|u\.s\.a?|usa|united states)\b", lowered))
+    if uk and not us:
+        return "UK"
+    if us and not uk:
+        return "US"
+    return None
+
 
 def _window_around_section(text: str, match: re.Match[str], before: int = 250, after: int = 500) -> str:
     """Text beside one section cite, stopping before the next section number."""
@@ -203,9 +234,12 @@ def search(
     Default is vector search only (step 1). `--hybrid` adds BM25 and fuses the
     two lists. `--rerank` rescores the shortlist with a cross-encoder.
     """
+    if region is None:
+        region = region_named_in_question(question)
+    search_query = retrieval_query(question)
     where = build_where(region, doc_type)
     pool = max(k, CANDIDATE_POOL) if (hybrid or rerank) else k
-    vector_hits = vector_query(embed_query(question), pool, where)
+    vector_hits = vector_query(embed_query(search_query), pool, where)
 
     def with_related(hits: list[Chunk], fused: list[Chunk] | None = None) -> list[Chunk]:
         chosen = hits
@@ -217,7 +251,7 @@ def search(
         return with_related(vector_hits[:k])
 
     if hybrid:
-        keyword_hits = bm25_search(question, pool, where)
+        keyword_hits = bm25_search(search_query, pool, where)
         fused_ids = reciprocal_rank_fusion(
             [[hit.id for hit in vector_hits], [hit.id for hit in keyword_hits]]
         )
@@ -228,6 +262,6 @@ def search(
 
     fused = ordered
     if rerank:
-        selected = rerank_hits(question, fused[:pool])[:k]
+        selected = rerank_hits(search_query, fused[:pool])[:k]
         return with_related(selected, fused)
     return with_related(fused[:k], fused)

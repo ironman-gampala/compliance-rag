@@ -3,7 +3,13 @@
 import unittest
 
 from rag.answer import NOT_FOUND, answer_question, format_answer
-from rag.retrieve import reciprocal_rank_fusion, section_bases_near_topics, supplement_with_specific_sections
+from rag.retrieve import (
+    reciprocal_rank_fusion,
+    region_named_in_question,
+    retrieval_query,
+    section_bases_near_topics,
+    supplement_with_specific_sections,
+)
 from rag.types import Chunk
 
 
@@ -88,6 +94,27 @@ class TopicSectionTests(unittest.TestCase):
         bases = section_bases_near_topics(text, ["day", "late"])
         self.assertIn("1026.5", bases)
         self.assertNotIn("1026.16", bases)
+
+
+class RetrievalQueryTests(unittest.TestCase):
+    def test_spoken_revolver_question_adds_handbook_terms(self):
+        query = retrieval_query(
+            "In US in credit cards, will we consider the user as a revolver "
+            "if payment was allocated to cash transactions and we levy interest?"
+        )
+        self.assertIn("convenience users", query)
+        self.assertIn("cash advance", query)
+        self.assertIn("1026.53", query)
+        self.assertIn("1026.54", query)
+
+    def test_plain_late_fee_question_is_unchanged(self):
+        question = "In the US region, what is the cap on late fees for a credit card?"
+        self.assertEqual(retrieval_query(question), question)
+
+    def test_named_country_is_read_from_the_question(self):
+        self.assertEqual(region_named_in_question("In US in credit cards, what is a revolver?"), "US")
+        self.assertEqual(region_named_in_question("For UK high-cost short-term credit, what is the cap?"), "UK")
+        self.assertIsNone(region_named_in_question("What is the cap on late fees?"))
 
 
 class FusionTests(unittest.TestCase):

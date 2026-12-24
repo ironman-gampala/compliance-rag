@@ -28,5 +28,10 @@
     "region": "UK",
     "doc_type": "guidance",
     "title": "UK guidance on the Consumer Credit Directive regulations"
+  },
+  "cfpb_supervision-and-examination-manual.pdf": {
+    "region": "US",
+    "doc_type": "handbook",
+    "title": "CFPB Supervision and Examination Manual"
   }
 }

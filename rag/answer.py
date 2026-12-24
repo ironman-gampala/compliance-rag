@@ -16,6 +16,7 @@ Rules:
 - Cite the excerpt numbers you used, like [1] or [1][2], right after the claim. When an excerpt writes the section number for a rule you use, include that section number in the answer. If another excerpt writes a longer subsection of that same section, quote the longer subsection. Do not invent a section number the excerpts do not write.
 - Apply every rule in the excerpts that governs the facts in the question, including when two different sections both apply. The scenario does not have to appear as a worked example. When the question gives a clock time, state the excerpt that sets the cut-off hour on the payment due date and the excerpt that treats a weekend or holiday payment as timely on the next business day, and name both section numbers.
 - When two rules both apply and they set different limits, state both and use the stricter one.
+- Answer the question that was asked. If the excerpts support a yes or no, say that first, then the rules that decide it.
 - Reply with exactly this sentence and nothing else only when no excerpt states a rule that governs the question:
   {NOT_FOUND}
 """
