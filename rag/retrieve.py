@@ -68,24 +68,26 @@ def section_labels(text: str) -> set[str]:
 
 _TOPIC_WORDS = ("day", "late", "timely", "weekend", "holiday", "business", "statement", "cutoff", "p.m", "due")
 
-# Spoken questions often use industry words the PDFs do not. Search with the
-# handbook wording as well, and still answer the original question.
-_QUERY_EXPANSIONS = (
-    (("revolver", "revolvers", "revolving"), "revolvers convenience users transactors pay outstanding balance in full"),
-    (("cash transaction", "cash transactions"), "cash advance"),
-    (("build balance", "billed balance", "statement balance"), "periodic statement billed balance"),
-    (("allocat",), "payment allocation highest APR 1026.53"),
-    (("levy interest", "charge interest", "charging interest", "grace period"), "grace period 1026.54 finance charge repaid"),
-)
+_REWRITE_SYSTEM = """Rewrite the question as a short search query for consumer-credit PDFs.
+Keep the country, product, and legal issue.
+Replace slang or spoken wording with the terms a regulation or examination handbook would use.
+Do not use web-search syntax such as quotation marks, Boolean operators, or filetype:pdf.
+Reply with the search query only."""
 
 
-def retrieval_query(question: str) -> str:
-    """Keep the user's words and add the terms the loaded PDFs actually use."""
-    lowered = question.lower()
-    extras = [phrase for triggers, phrase in _QUERY_EXPANSIONS if any(trigger in lowered for trigger in triggers)]
-    if not extras:
+def rewrite_for_search(question: str, complete_fn=None) -> str:
+    """Turn a spoken question into a search query. Fall back to the original."""
+    if complete_fn is None:
+        from rag.llm import complete
+
+        complete_fn = complete
+    try:
+        rewritten = complete_fn(_REWRITE_SYSTEM, question).strip().strip("\"'")
+    except Exception:
         return question
-    return question + " " + " ".join(extras)
+    if not rewritten or len(rewritten) > 500:
+        return question
+    return rewritten
 
 
 def region_named_in_question(question: str) -> str | None:
@@ -236,7 +238,7 @@ def search(
     """
     if region is None:
         region = region_named_in_question(question)
-    search_query = retrieval_query(question)
+    search_query = rewrite_for_search(question)
     where = build_where(region, doc_type)
     pool = max(k, CANDIDATE_POOL) if (hybrid or rerank) else k
     vector_hits = vector_query(embed_query(search_query), pool, where)
